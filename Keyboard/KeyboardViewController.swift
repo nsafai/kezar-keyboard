@@ -1,12 +1,6 @@
 import UIKit
 
 final class KeyboardViewController: UIInputViewController {
-    private struct Fix {
-        let original: String
-        let trailing: String
-        let inserted: String
-    }
-
     private static let barHeight: CGFloat = 44
     private static let starterEmoji = ["👍", "😂", "❤️", "🙏", "🎉", "😭", "🔥", "👀", "😊", "😅", "🤔", "😍", "💯", "✅", "🙌"]
 
@@ -25,9 +19,7 @@ final class KeyboardViewController: UIInputViewController {
     private var shift: ShiftState = .off { didSet { keyboard.shift = shift } }
     private var showingEmoji = false
     private var emojiTitle = ""
-    private var pendingFix: Fix?
-    private var suppressedWord: String?
-    private var lastActionWasSpace = false
+    private var typing = TypingEngine()
     private var lastShiftTap: TimeInterval = 0
     private var lastKeyboardType: UIKeyboardType?
     private var theme = Theme(dark: false)
@@ -88,6 +80,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func viewWillAppear(_ animated: Bool) {
         super.viewWillAppear(animated)
+        typing.reset()
         configureForField()
         autoShift()
         refreshBar()
@@ -106,6 +99,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func textDidChange(_ textInput: UITextInput?) {
         super.textDidChange(textInput)
+        typing.reset()
         configureForField()
         autoShift()
         refreshBar()
@@ -113,6 +107,7 @@ final class KeyboardViewController: UIInputViewController {
 
     override func selectionDidChange(_ textInput: UITextInput?) {
         super.selectionDidChange(textInput)
+        typing.reset()
         refreshBar()
     }
 
@@ -191,9 +186,7 @@ final class KeyboardViewController: UIInputViewController {
     private func typeCharacter(_ c: String) {
         if c == ":", let query = TextContext.colonQuery(before), let emoji = catalog?.exact(query) {
             let shown = tones[emoji.character] ?? emoji.character
-            deleteBackward(count: query.count + 1)
-            proxy.insertText(shown)
-            pendingFix = Fix(original: ":" + query, trailing: ":", inserted: shown)
+            apply(typing.convertShortcode(original: String(before.suffix(query.count + 1)), emoji: shown))
             record(shown)
             return
         }
@@ -201,7 +194,7 @@ final class KeyboardViewController: UIInputViewController {
         let startsColonQuery = c == ":" && (before.last.map { $0.isWhitespace } ?? true)
         if startsColonQuery {
             proxy.insertText(text)
-            pendingFix = nil
+            typing.reset()
             layer = .letters
             shift = .off
             refreshBar()
@@ -211,7 +204,7 @@ final class KeyboardViewController: UIInputViewController {
             commitWord(trailing: text)
         } else {
             proxy.insertText(text)
-            pendingFix = nil
+            typing.reset()
         }
         if layer != .letters, c == "'" { layer = .letters }
         if shift == .once { shift = .off }
@@ -219,15 +212,7 @@ final class KeyboardViewController: UIInputViewController {
     }
 
     private func typeSpace() {
-        if lastActionWasSpace, TextContext.allowsDoubleSpacePeriod(before) {
-            proxy.deleteBackward()
-            proxy.insertText(". ")
-            pendingFix = nil
-            lastActionWasSpace = false
-        } else {
-            commitWord(trailing: " ")
-            lastActionWasSpace = true
-        }
+        commitWord(trailing: " ")
         if layer != .letters { layer = .letters }
         autoShift()
     }
@@ -235,33 +220,29 @@ final class KeyboardViewController: UIInputViewController {
     /// Finishes the word before the cursor. Only formatting fixes and your own Text Replacements
     /// happen here; spelling is never changed without a tap.
     private func commitWord(trailing: String) {
-        let word = TextContext.currentWord(before)
-        defer { suppressedWord = nil }
-        if fixesAllowed, !word.isEmpty, word != suppressedWord, let replacement = engine.replacementOnCommit(word) {
-            deleteBackward(count: word.count)
-            proxy.insertText(replacement + trailing)
-            pendingFix = Fix(original: word, trailing: trailing, inserted: replacement + trailing)
-        } else {
-            proxy.insertText(trailing)
-            pendingFix = nil
+        let allowed = fixesAllowed
+        let edit = typing.commit(before: before, trailing: trailing, at: ProcessInfo.processInfo.systemUptime) {
+            allowed ? engine.replacementOnCommit($0) : nil
         }
+        apply(edit)
+    }
+
+    private func apply(_ edit: TypingEdit) {
+        deleteBackward(count: edit.deleteCount)
+        proxy.insertText(edit.insert)
     }
 
     private func delete() {
-        if let fix = pendingFix, before.hasSuffix(fix.inserted) {
-            deleteBackward(count: fix.inserted.count)
-            proxy.insertText(fix.original)
-            suppressedWord = TextContext.currentWord(fix.original)
-            pendingFix = nil
+        if let edit = typing.undo(before: before, keepTrailing: false) {
+            apply(edit)
         } else {
-            pendingFix = nil
             proxy.deleteBackward()
         }
         autoShift()
     }
 
     private func deleteWord() {
-        pendingFix = nil
+        typing.reset()
         let text = before
         guard !text.isEmpty else { return proxy.deleteBackward() }
         let spaces = text.reversed().prefix(while: { $0.isWhitespace }).count
@@ -317,12 +298,8 @@ final class KeyboardViewController: UIInputViewController {
             return bar.show(.title(emojiTitle), theme: theme)
         }
         let text = before
-        if let fix = pendingFix {
-            if text.hasSuffix(fix.inserted) {
-                let shown = fix.trailing == ":" ? fix.original + ":" : fix.original
-                return bar.show(.undo(original: shown), theme: theme)
-            }
-            pendingFix = nil
+        if let original = typing.undoLabel(before: text) {
+            return bar.show(.undo(original: original), theme: theme)
         }
         if let query = TextContext.colonQuery(text) {
             let ranking = frecency
@@ -341,7 +318,7 @@ final class KeyboardViewController: UIInputViewController {
 
 extension KeyboardViewController: KeyboardViewDelegate {
     func keyboardView(_ view: KeyboardView, didTrigger action: KeyAction) {
-        if action != .space { lastActionWasSpace = false }
+        if action != .space { typing.interruptSpace() }
         switch action {
         case let .character(c): typeCharacter(c)
         case .space: typeSpace()
@@ -360,8 +337,7 @@ extension KeyboardViewController: KeyboardViewDelegate {
     }
 
     func keyboardView(_ view: KeyboardView, didChooseAccent text: String) {
-        lastActionWasSpace = false
-        pendingFix = nil
+        typing.reset()
         proxy.insertText(text)
         if shift == .once { shift = .off }
         autoShift()
@@ -374,7 +350,7 @@ extension KeyboardViewController: KeyboardViewDelegate {
     }
 
     func keyboardView(_ view: KeyboardView, moveCursorBy offset: Int) {
-        pendingFix = nil
+        typing.reset()
         proxy.adjustTextPosition(byCharacterOffset: offset)
         refreshBar()
     }
@@ -382,29 +358,26 @@ extension KeyboardViewController: KeyboardViewDelegate {
 
 extension KeyboardViewController: SuggestionBarDelegate {
     func suggestionBar(_ bar: SuggestionBarView, didPick pick: SuggestionBarView.Pick) {
-        lastActionWasSpace = false
         switch pick {
         case let .keepTyped(word):
             if spellCheckAllowed, checker.isMisspelled(word) { checker.learn(word) }
             proxy.insertText(" ")
-            pendingFix = nil
+            typing.reset()
         case let .word(replacement):
             deleteBackward(count: TextContext.currentWord(before).count)
             proxy.insertText(replacement + " ")
-            pendingFix = nil
+            typing.reset()
         case let .emoji(emoji):
+            typing.reset()
             proxy.insertText(emoji)
             record(emoji)
         case let .colonEmoji(emoji):
+            typing.reset()
             if let query = TextContext.colonQuery(before) { deleteBackward(count: query.count + 1) }
             proxy.insertText(emoji)
             record(emoji)
         case .undo:
-            if let fix = pendingFix, before.hasSuffix(fix.inserted) {
-                deleteBackward(count: fix.inserted.count)
-                proxy.insertText(fix.original + fix.trailing)
-            }
-            pendingFix = nil
+            if let edit = typing.undo(before: before, keepTrailing: true) { apply(edit) }
         }
         autoShift()
         refreshBar()
@@ -413,7 +386,7 @@ extension KeyboardViewController: SuggestionBarDelegate {
 
 extension KeyboardViewController: EmojiPanelDelegate {
     func emojiPanel(_ panel: EmojiPanelView, didPick emoji: String, base: String) {
-        pendingFix = nil
+        typing.reset()
         proxy.insertText(emoji)
         record(emoji)
         guard catalog?.emoji(for: base)?.skinTones != nil else { return }
