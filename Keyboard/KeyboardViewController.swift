@@ -290,11 +290,7 @@ final class KeyboardViewController: UIInputViewController {
     // MARK: Bar
 
     private func frequentEmoji(_ limit: Int) -> [String] {
-        var emoji = frecency.top(limit, at: now)
-        for starter in Self.starterEmoji where emoji.count < limit && !emoji.contains(starter) {
-            emoji.append(starter)
-        }
-        return emoji
+        frecency.top(limit, at: now, fillingWith: Self.starterEmoji)
     }
 
     private func refreshBar() {
@@ -394,7 +390,7 @@ extension KeyboardViewController: EmojiPanelDelegate {
         proxy.insertText(emoji)
         record(emoji)
         guard catalog?.emoji(for: base)?.skinTones != nil else { return }
-        let chosen = emoji == base ? nil : emoji
+        let chosen = Emoji.identity(emoji) == Emoji.identity(base) ? nil : emoji
         if tones[base] != chosen {
             tones[base] = chosen
             UserDefaults.standard.set(tones, forKey: "emojiTones")

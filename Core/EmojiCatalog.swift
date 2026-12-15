@@ -9,6 +9,11 @@ struct Emoji: Decodable, Hashable {
     let k: [String]
     let t: [String]?
 
+    /// Ignore presentation selectors for comparison only. Keep tones and joiners intact.
+    static func identity(_ value: String) -> String {
+        String(value.unicodeScalars.filter { $0 != "\u{FE0E}" && $0 != "\u{FE0F}" })
+    }
+
     var character: String { e }
     var group: Int { g }
     var name: String { n }
@@ -39,8 +44,8 @@ struct EmojiCatalog {
         var codes: [String: Emoji] = [:]
         for emoji in all {
             if grouped.indices.contains(emoji.g) { grouped[emoji.g].append(emoji) }
-            characters[emoji.e] = emoji
-            for tone in emoji.t ?? [] { characters[tone] = emoji }
+            characters[Emoji.identity(emoji.e)] = emoji
+            for tone in emoji.t ?? [] { characters[Emoji.identity(tone)] = emoji }
             for code in emoji.s where codes[code] == nil { codes[code] = emoji }
             let nameCode = Self.code(from: emoji.n)
             if codes[nameCode] == nil { codes[nameCode] = emoji }
@@ -62,7 +67,7 @@ struct EmojiCatalog {
     }
 
     func emoji(for character: String) -> Emoji? {
-        byCharacter[character]
+        byCharacter[Emoji.identity(character)]
     }
 
     /// Matches for a `:query`, best first: shortcode prefix, then name word, then keyword.

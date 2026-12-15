@@ -54,6 +54,32 @@ final class AutoFixTests: XCTestCase {
 }
 
 final class FrecencyTests: XCTestCase {
+    func testPresentationAliasesShareUsageAndStarterSlot() {
+        var f = Frecency()
+        f.record("👍", at: 0)
+        f.record("👍\u{FE0F}", at: 0)
+        f.record("👍🏽", at: 0)
+        XCTAssertEqual(f.score("👍", at: 0), 2)
+        XCTAssertEqual(f.score("👍🏽", at: 0), 1)
+        XCTAssertEqual(f.top(3, at: 0, fillingWith: ["👍", "✅"]), ["👍\u{FE0F}", "👍🏽", "✅"])
+        XCTAssertEqual(Emoji.identity("👩‍💻"), "👩‍💻")
+    }
+
+    func testLegacyHistoryMergesWithDecayAndPreservesDisplay() throws {
+        let suite = UUID().uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let old = """
+        {"entries":{"❤":{"score":2,"last":0},"❤️":{"score":1,"last":604800}}}
+        """
+        defaults.set(Data(old.utf8), forKey: "emojiFrecency")
+        let f = Frecency.load(from: defaults)
+        XCTAssertEqual(f.top(8, at: 604800), ["❤️"])
+        XCTAssertEqual(f.score("❤", at: 604800), 2, accuracy: 0.0001)
+        f.save(to: defaults)
+        XCTAssertEqual(Frecency.load(from: defaults), f)
+    }
+
     func testRecentBeatsOldFrequent() {
         var f = Frecency()
         let week: TimeInterval = 7 * 24 * 3600
@@ -133,5 +159,18 @@ final class EmojiCatalogTests: XCTestCase {
         XCTAssertEqual(catalog.exact("tada")?.character, "🎉")
         XCTAssertEqual(catalog.exact("party_popper")?.character, "🎉")
         XCTAssertNil(catalog.exact("future"))
+    }
+
+    func testPresentationVariantsResolveToSameEmoji() throws {
+        let fixture = """
+        {"groups":["People"],"emoji":[
+          {"e":"👍\u{FE0F}","g":0,"v":1,"n":"thumb","s":["+1"],"k":[],"t":["👍🏽"]},
+          {"e":"✅\u{FE0F}","g":0,"v":1,"n":"check","s":[],"k":[]}
+        ]}
+        """
+        let catalog = try EmojiCatalog(data: Data(fixture.utf8), maxVersion: 17)
+        XCTAssertEqual(catalog.emoji(for: "👍")?.skinTones, ["👍🏽"])
+        XCTAssertEqual(catalog.emoji(for: "✅")?.name, "check")
+        XCTAssertEqual(catalog.emoji(for: "👍🏽")?.name, "thumb")
     }
 }

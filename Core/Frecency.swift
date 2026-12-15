@@ -6,6 +6,7 @@ struct Frecency: Codable, Equatable {
     struct Entry: Codable, Equatable {
         var score: Double
         var last: TimeInterval
+        var display: String?
     }
 
     static let halfLife: TimeInterval = 7 * 24 * 3600
@@ -13,20 +14,28 @@ struct Frecency: Codable, Equatable {
 
     private(set) var entries: [String: Entry] = [:]
 
-    mutating func record(_ key: String, at now: TimeInterval) {
+    mutating func record(_ emoji: String, at now: TimeInterval) {
+        let key = Emoji.identity(emoji)
         let previous = entries[key].map { Self.decayed($0, at: now) } ?? 0
-        entries[key] = Entry(score: previous + 1, last: now)
+        entries[key] = Entry(score: previous + 1, last: now, display: emoji)
         if entries.count > Self.capacity, let weakest = ranked(at: now).last {
             entries[weakest] = nil
         }
     }
 
-    func top(_ count: Int, at now: TimeInterval) -> [String] {
-        Array(ranked(at: now).prefix(count))
+    func top(_ count: Int, at now: TimeInterval, fillingWith starters: [String] = []) -> [String] {
+        let keys = ranked(at: now).prefix(count)
+        var result = keys.map { entries[$0]?.display ?? $0 }
+        var seen = Set(keys)
+        for starter in starters {
+            guard result.count < count else { break }
+            if seen.insert(Emoji.identity(starter)).inserted { result.append(starter) }
+        }
+        return result
     }
 
     func score(_ key: String, at now: TimeInterval) -> Double {
-        entries[key].map { Self.decayed($0, at: now) } ?? 0
+        entries[Emoji.identity(key)].map { Self.decayed($0, at: now) } ?? 0
     }
 
     private func ranked(at now: TimeInterval) -> [String] {
@@ -47,7 +56,20 @@ extension Frecency {
     static func load(from defaults: UserDefaults) -> Frecency {
         guard let data = defaults.data(forKey: storageKey),
               let value = try? JSONDecoder().decode(Frecency.self, from: data) else { return Frecency() }
-        return value
+        // Earlier versions keyed scores by the displayed string. Combine aliases
+        // at their latest timestamp so older uses retain the correct decay.
+        var merged = Frecency()
+        for (raw, entry) in value.entries {
+            let key = Emoji.identity(raw)
+            var latest = entry
+            latest.display = entry.display ?? raw
+            if var other = merged.entries[key] {
+                if other.last > latest.last { swap(&latest, &other) }
+                latest.score += decayed(other, at: latest.last)
+            }
+            merged.entries[key] = latest
+        }
+        return merged
     }
 
     func save(to defaults: UserDefaults) {
