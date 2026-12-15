@@ -102,6 +102,7 @@ final class EmojiPanelView: UIView, UICollectionViewDataSource, UICollectionView
         if sections.indices.contains(start), !sections[start].isEmpty {
             grid.layoutIfNeeded()
             grid.scrollToItem(at: IndexPath(item: 0, section: start), at: .left, animated: false)
+            grid.contentOffset.x -= layout.sectionInset.left
         }
         updateCurrentSection()
     }
