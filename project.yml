@@ -9,9 +9,8 @@ settings:
     DEVELOPMENT_TEAM: A36A43H5ZZ
     CODE_SIGN_STYLE: Automatic
     SWIFT_VERSION: "5.0"
-    MARKETING_VERSION: "0.1.0"
-    CURRENT_PROJECT_VERSION: "1"
-    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "2"
 targets:
   KezarKeyboard:
     type: application
@@ -23,12 +22,15 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.kezar.keyboard
+        TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_CFBundleDisplayName: Kezar Keyboard
     info:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Kezar Keyboard
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         ITSAppUsesNonExemptEncryption: false
         UISupportedInterfaceOrientations:
@@ -42,10 +44,13 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: org.kezar.keyboard.extension
+        TARGETED_DEVICE_FAMILY: "1"
     info:
       path: Keyboard/Info.plist
       properties:
         CFBundleDisplayName: Kezar Keyboard
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.keyboard-service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
