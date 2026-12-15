@@ -48,8 +48,8 @@ struct SetupView: View {
                 }
                 Section("How it works") {
                     Rule(symbol: "hand.tap", text: "You get the key you hit. Keys never grow or shrink behind your back.")
-                    Rule(symbol: "space", text: "Space never changes a word. Fixes are suggestions; tap one to use it.")
-                    Rule(symbol: "textformat", text: "Only apostrophes and capitals are added for you: dont becomes don't, i becomes I.")
+                    Rule(symbol: "space", text: "Space never corrects spelling. Tap a suggestion to use it.")
+                    Rule(symbol: "textformat", text: "We add apostrophes and capitals and expand your Text Replacements. For example, dont becomes don't.")
                     Rule(symbol: "delete.left", text: "Backspace right after a fix puts your word back.")
                     Rule(symbol: "face.smiling", text: "Type : and a name, like :taco, to find an emoji.")
                     Rule(symbol: "arrow.left.and.right", text: "Hold space and slide to move the cursor.")
