@@ -6,3 +6,4 @@
 - Keep edit decisions in Core and proxy calls in Keyboard. Add a regression test for changes to typing rules.
 - Edit project.yml for target changes. Regenerate with `xcodegen generate` after adding Swift files. Generated project and plist files are ignored.
 - Run `bash scripts/test-ios.sh` after generation. Use [TESTING.md](TESTING.md) for device checks and state which checks ran.
+- Commit as `Nicolai Safai <nicolai@kezar.org>`, never a personal address. In a fresh clone or worktree, run `git config user.email nicolai@kezar.org` before the first commit.
