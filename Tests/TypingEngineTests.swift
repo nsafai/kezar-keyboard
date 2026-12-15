@@ -55,4 +55,23 @@ final class TypingEngineTests: XCTestCase {
         XCTAssertNil(engine.undoLabel(before: "elsewhere"))
         XCTAssertNil(engine.undo(before: fixed, keepTrailing: true))
     }
+
+    func testCommitLeavesStructuredTokensAlone() {
+        for token in ["@dont", "foo_im", "abc123i", "/dont", "#im", "foo-im", "a@b.im",
+                      "https://example.org/dont", "site?q=im", ":im", "some.omw"] {
+            for delimiter in [" ", "!", "\n"] {
+                let edit = engine.commit(before: "see " + token, trailing: delimiter, at: 1) {
+                    $0 == "omw" ? "On my way" : AutoFix.fix($0)
+                }
+                XCTAssertEqual(edit, TypingEdit(deleteCount: 0, insert: delimiter), token)
+                XCTAssertNil(engine.undoLabel(before: token + delimiter))
+            }
+        }
+    }
+
+    func testFormattingStillWorksInProse() {
+        for prefix in ["", "I ", "line\n", "(", "said “", "He said \""] {
+            XCTAssertEqual(space(prefix + "dont"), prefix + "don't ")
+        }
+    }
 }

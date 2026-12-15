@@ -39,7 +39,7 @@ struct TypingEngine {
             }
             lastSpace = time
         }
-        let word = TextContext.currentWord(before)
+        let word = TextContext.standaloneWord(before)
         guard !word.isEmpty, word != skip, let value = replacement(word) else {
             return TypingEdit(deleteCount: 0, insert: trailing)
         }

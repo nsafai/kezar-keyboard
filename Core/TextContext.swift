@@ -14,6 +14,14 @@ enum TextContext {
         String(before.reversed().prefix(while: isWordCharacter).reversed())
     }
 
+    /// Only auto-edit standalone words. Suggestions can still use a token's final letters.
+    static func standaloneWord(_ before: String) -> String {
+        let word = currentWord(before)
+        let prefix = before.dropLast(word.count)
+        let boundary = prefix.reversed().drop(while: { "([{“\"«".contains($0) }).first
+        return boundary?.isWhitespace == false ? "" : word
+    }
+
     /// The query after a `:` that starts a word, once it has two or more characters.
     /// "see you :tac" gives "tac"; "7:30", "Note:" and "re:thing" give nil.
     static func colonQuery(_ before: String) -> String? {
