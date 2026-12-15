@@ -1,0 +1,75 @@
+name: KezarKeyboard
+options:
+  bundleIdPrefix: org.kezar
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: A36A43H5ZZ
+    CODE_SIGN_STYLE: Automatic
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    TARGETED_DEVICE_FAMILY: "1"
+targets:
+  KezarKeyboard:
+    type: application
+    platform: iOS
+    sources:
+      - App
+    dependencies:
+      - target: KezarKeyboardExtension
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.kezar.keyboard
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_CFBundleDisplayName: Kezar Keyboard
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Kezar Keyboard
+        UILaunchScreen: {}
+        ITSAppUsesNonExemptEncryption: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+  KezarKeyboardExtension:
+    type: app-extension
+    platform: iOS
+    sources:
+      - Keyboard
+      - Core
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.kezar.keyboard.extension
+    info:
+      path: Keyboard/Info.plist
+      properties:
+        CFBundleDisplayName: Kezar Keyboard
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.keyboard-service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).KeyboardViewController
+          NSExtensionAttributes:
+            IsASCIICapable: false
+            PrefersRightToLeft: false
+            PrimaryLanguage: en-US
+            RequestsOpenAccess: false
+  CoreTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - Core
+      - Tests
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.kezar.keyboard.coretests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  KezarKeyboard:
+    build:
+      targets:
+        KezarKeyboard: all
+        KezarKeyboardExtension: all
+    test:
+      targets:
+        - CoreTests
