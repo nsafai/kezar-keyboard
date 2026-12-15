@@ -1,6 +1,11 @@
 import UIKit
 
 final class KeyCapView: UIView {
+    private static let spokenNames = [
+        "delete.left": "Delete", "shift": "Shift", "shift.fill": "Shift on",
+        "capslock.fill": "Caps Lock", "face.smiling": "Emoji", "globe": "Next keyboard",
+    ]
+
     private let label = UILabel()
     private let icon = UIImageView()
 
@@ -35,7 +40,7 @@ final class KeyCapView: UIView {
             UIImage(systemName: $0, withConfiguration: UIImage.SymbolConfiguration(pointSize: 18, weight: .regular))
         }
         icon.tintColor = theme.text
-        accessibilityLabel = title ?? symbol
+        accessibilityLabel = title ?? symbol.flatMap { Self.spokenNames[$0] } ?? symbol
     }
 
     override func layoutSubviews() {

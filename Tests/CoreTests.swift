@@ -15,6 +15,9 @@ final class TextContextTests: XCTestCase {
         XCTAssertNil(TextContext.colonQuery("Note:"))
         XCTAssertNil(TextContext.colonQuery("re:thing"))
         XCTAssertNil(TextContext.colonQuery("hey :t"))
+        XCTAssertEqual(TextContext.colonQuery("hey :+1"), "+1")
+        XCTAssertEqual(TextContext.colonQuery(":-1"), "-1")
+        XCTAssertNil(TextContext.colonQuery(":30"))
         XCTAssertNil(TextContext.colonQuery("hey :+1 "))
     }
 

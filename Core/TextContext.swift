@@ -25,7 +25,8 @@ enum TextContext {
             guard before[before.index(before: colonIndex)].isWhitespace else { return nil }
         }
         let query = String(tail.reversed()).lowercased()
-        guard query.contains(where: { $0.isLetter }) else { return nil }
+        // Signed thumbs shortcodes are valid, but ordinary numeric queries are not.
+        guard query == "+1" || query == "-1" || query.contains(where: { $0.isLetter }) else { return nil }
         return query
     }
 

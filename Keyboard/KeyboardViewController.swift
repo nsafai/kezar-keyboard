@@ -118,8 +118,10 @@ final class KeyboardViewController: UIInputViewController {
                   let data = try? Data(contentsOf: url),
                   let catalog = try? EmojiCatalog(data: data, maxVersion: maxVersion) else { return }
             DispatchQueue.main.async {
-                self?.catalog = catalog
-                self?.refreshBar()
+                guard let self else { return }
+                self.catalog = catalog
+                if self.showingEmoji { self.reloadEmojiPanel() }
+                self.refreshBar()
             }
         }
     }
@@ -277,10 +279,12 @@ final class KeyboardViewController: UIInputViewController {
         showingEmoji = show
         emojiPanel.isHidden = !show
         keyboard.isHidden = show
-        if show {
-            emojiPanel.reload(catalog: catalog, frequent: frequentEmoji(32), tones: tones)
-        }
+        if show { reloadEmojiPanel() }
         refreshBar()
+    }
+
+    private func reloadEmojiPanel() {
+        emojiPanel.reload(catalog: catalog, frequent: frequentEmoji(32), tones: tones)
     }
 
     // MARK: Bar
